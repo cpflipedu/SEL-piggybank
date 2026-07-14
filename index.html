@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI × SEL 老師的情緒撲滿 (20秒冷卻限流版)</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-color: #faf4eb; --pig-pink: #fca79a; --text-dark: #654c48; --panel-border: #ebd3c8; }
+        * { box-sizing: border-box; user-select: none; -webkit-user-drag: none; }
+        body { margin: 0; padding: 0; background-color: var(--bg-color); background-image: radial-gradient(#ebd9c5 1.2px, transparent 1.2px), radial-gradient(#ebd9c5 1.2px, #faf4eb 1.2px); background-size: 24px 24px; background-position: 0 0, 12px 12px; font-family: 'Nunito', 'Noto Sans TC', sans-serif; color: var(--text-dark); display: flex; flex-direction: column; align-items: center; min-height: 100vh; overflow-x: hidden; padding-bottom: 40px; }
+        
+        /* 標頭視覺大升級 */
+        header { text-align: center; padding: 28px 12px 8px 12px; max-width: 800px; }
+        header h1 { 
+            margin: 0 0 6px 0; 
+            font-size: 2.3rem; 
+            font-weight: 900; 
+            color: #bd6255; 
+            text-shadow: 2px 2px 0px #fff; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            gap: 12px; 
+            transition: font-size 0.2s;
+        }
+        /* 大螢幕時標題自動放大 */
+        @media (min-width: 600px) {
+            header h1 { font-size: 3rem; }
+        }
+        /* 副標題樣式 */
+        .sub-title { 
+            margin: 0 0 10px 0; 
+            font-size: 1.25rem; 
+            font-weight: 900; 
+            color: #d58074; 
+            letter-spacing: 1px; 
+        }
+        /* 說明文樣式 */
+        header p { 
+            margin: 0 auto; 
+            font-size: 0.95rem; 
+            color: #8c7673; 
+            line-height: 1.6; 
+            font-weight: 500; 
+            max-width: 650px; 
+        }
+
+        .mood-legend { display: flex; justify-content: center; gap: 10px; margin: 8px 0 10px 0; flex-wrap: wrap; width: 95%; max-width: 720px; }
+        .legend-item { background: white; padding: 6px 14px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(138,80,70,0.05); border: 1px solid #ebd3c8; }
+        .legend-item.anxious { border-color: #e6c4e9; color: #7a4682; } .legend-item.calm { border-color: #b3ebb8; color: #2e7534; } .legend-item.inspired { border-color: #ffe29e; color: #a06e12; } .legend-item.excited { border-color: #ffd0a3; color: #bd6011; } .legend-item.heartwarming { border-color: #fdbad2; color: #b13c61; } .legend-item.tired { border-color: #a8daf7; color: #3172a3; }
+        .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+        .anxious .legend-dot { background-color: #b26eb9; } .calm .legend-dot { background-color: #5bbf62; } .inspired .legend-dot { background-color: #ebac36; } .excited .legend-dot { background-color: #f98e2b; } .heartwarming .legend-dot { background-color: #fca1c1; } .tired .legend-dot { background-color: #56aced; }
+        #interactive-container { position: relative; width: 95%; max-width: 720px; aspect-ratio: 1; margin: 10px 0; display: flex; align-items: center; justify-content: center; }
+        .piggy-bg-image { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; z-index: 1; filter: drop-shadow(0 14px 28px rgba(138,80,70,0.12)); }
+        .piggy-svg-fallback { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; display: none; filter: drop-shadow(0 14px 28px rgba(138,80,70,0.12)); }
+        canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: pointer; }
+        .toast-msg { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); background: rgba(101, 76, 72, 0.95); color: #fff; padding: 8px 18px; border-radius: 20px; font-size: 0.85rem; pointer-events: none; opacity: 0; transition: opacity 0.3s; z-index: 10; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+        
+        /* 手動重新整理懸浮按鈕 */
+        .sync-trigger-btn { position: absolute; bottom: 20px; right: 20px; background: linear-gradient(135deg, #a8daf7, #7dc3ee); color: #295b82; border: none; padding: 10px 16px; border-radius: 20px; font-weight: bold; font-size: 0.88rem; cursor: pointer; z-index: 10; display: flex; align-items: center; gap: 6px; box-shadow: 0 6px 16px rgba(125,195,238,0.4); transition: transform 0.1s, background 0.2s, color 0.2s, box-shadow 0.2s; }
+        .sync-trigger-btn:active:not(:disabled) { transform: scale(0.95); }
+        .sync-trigger-btn.loading i { animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .control-panel { width: 90%; max-width: 500px; background: #ffffff; border: 3px dashed var(--panel-border); border-radius: 24px; padding: 20px; margin-top: 10px; box-shadow: 0 10px 25px rgba(138,80,70,0.06); }
+        .panel-title { font-size: 1.1rem; font-weight: bold; margin-bottom: 12px; color: #bd6255; display: flex; align-items: center; gap: 6px; }
+        .input-group { display: flex; gap: 12px; margin-bottom: 12px; }
+        input, textarea, select { border: 2px solid #ecdcd9; border-radius: 14px; padding: 10px 14px; font-size: 0.95rem; outline: none; background-color: #fdfcf9; color: var(--text-dark); font-family: inherit; }
+        input:focus, textarea:focus, select:focus { border-color: #fca79a; }
+        input[type="text"] { flex: 2; } select { flex: 1.1; font-weight: bold; cursor: pointer; }
+        textarea { width: 100%; height: 75px; resize: none; margin-bottom: 12px; line-height: 1.5; }
+        .submit-btn { width: 100%; background: linear-gradient(135deg, #fbc6be, #f9a396); color: white; border: none; padding: 12px; border-radius: 16px; font-weight: 900; font-size: 1.1rem; cursor: pointer; box-shadow: 0 6px 15px rgba(249,163,150,0.3); transition: transform 0.1s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .submit-btn:active { transform: scale(0.98); }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(101, 76, 72, 0.45); backdrop-filter: blur(5px); display: flex; justify-content: center; align-items: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-card { background: white; width: 92%; max-width: 420px; border-radius: 28px; padding: 24px; box-shadow: 0 15px 40px rgba(101, 76, 72, 0.15); position: relative; border: 4px solid #fdf0ee; transform: scale(0.9); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .modal-overlay.active .modal-card { transform: scale(1); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px dashed #fdf0ee; padding-bottom: 12px; margin-bottom: 15px; }
+        .modal-title { font-size: 1.25rem; font-weight: 900; display: flex; align-items: center; gap: 8px; color: #bd6255; }
+        .close-btn { font-size: 1.8rem; cursor: pointer; color: #bfaea9; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+        .close-btn:hover { color: #bd6255; background: #faf4eb; }
+        .condition-box { background: #fdfbf7; border-radius: 16px; padding: 14px; margin-bottom: 18px; border-left: 5px solid #fbc6be; font-size: 0.95rem; line-height: 1.6; max-height: 120px; overflow-y: auto; }
+        .comment-section-title { font-size: 0.9rem; font-weight: bold; color: #8c7673; margin-bottom: 8px; display: flex; align-items: center; gap: 5px; }
+        .comment-section { max-height: 140px; overflow-y: auto; margin-bottom: 15px; padding-right: 5px; }
+        .comment-item { background: #faf7f2; border-radius: 10px; padding: 8px 12px; font-size: 0.88rem; margin-bottom: 8px; border: 1px solid #f5eae1; line-height: 1.4; }
+        .comment-input-group { display: flex; gap: 8px; }
+        .comment-input-group input { flex: 1; border-radius: 12px; font-size: 0.9rem; }
+        .comment-btn { background: #88cb8d; color: white; border: none; padding: 0 16px; border-radius: 12px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+        #edit-hint { font-size: 0.8rem; color: #bd6255; margin-top: 12px; display: none; text-align: center; font-weight: bold; background: #fdf0ee; padding: 6px; border-radius: 10px; }
+        .heart-float { position: fixed; pointer-events: none; color: #ff8b94; font-size: 1.5rem; animation: floatUp 1s ease-out forwards; z-index: 2000; }
+        @keyframes floatUp { 0% { transform: translateY(0) scale(0.5); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-80px) scale(1.2); opacity: 0; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🐷 老師的情緒撲滿</h1>
+        <div class="sub-title">AI × SEL 翻轉教師充電場</div>
+        <p>寫下心聲存入撲滿，點擊他人泡泡寫下暖心留言，並隨時點擊右下角「更新情緒撲滿」查看大家的最新狀態！</p>
+    </header>
+    <div class="mood-legend">
+        <span class="legend-item anxious"><span class="legend-dot"></span>焦慮 Anxious</span>
+        <span class="legend-item calm"><span class="legend-dot"></span>平靜 Calm</span>
+        <span class="legend-item inspired"><span class="legend-dot"></span>啟發 Inspired</span>
+        <span class="legend-item excited"><span class="legend-dot"></span>興奮 Excited</span>
+        <span class="legend-item heartwarming"><span class="legend-dot"></span>窩心 Heartwarming</span>
+        <span class="legend-item tired"><span class="legend-dot"></span>疲憊 Tired</span>
+    </div>
+    
+    <div id="interactive-container">
+        <div class="toast-msg" id="toast"><i class="fa-solid fa-circle-info"></i> <span></span></div>
+        <img src="https://flipedu-cdn.parenting.com.tw/upload/yo5N2nXoFvInRkmeiHIbK0bbILJBzxgt5XFZbBZw.png" class="piggy-bg-image" id="piggyPng" alt="精緻清空小豬撲滿" onload="alignCanvasResolution()" onerror="useSvgFallback()">
+        <svg class="piggy-svg-fallback" id="piggySvg" viewBox="0 0 500 500" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <radialGradient id="pigBodyGrad" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#fff5f3" /><stop offset="65%" stop-color="#fbcbc4" /><stop offset="100%" stop-color="#f8a79b" /></radialGradient>
+                <linearGradient id="pigEarGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffece9" /><stop offset="100%" stop-color="#fca193" /></linearGradient>
+                <radialGradient id="glassCabinGrad" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="rgba(255, 255, 255, 0.94)" /><stop offset="55%" stop-color="rgba(255, 246, 244, 0.5)" /><stop offset="100%" stop-color="rgba(247, 215, 210, 0.7)" /></radialGradient>
+            </defs>
+            <path d="M 405 280 Q 435 255, 435 285 T 410 298" fill="none" stroke="#8a5046" stroke-width="6" stroke-linecap="round"/>
+            <path d="M 190 365 L 182 418 Q 180 435, 208 435 Q 225 435, 222 418 L 220 365" fill="url(#pigBodyGrad)" stroke="#8a5046" stroke-width="5.5" stroke-linejoin="round"/>
+            <path d="M 280 365 L 285 418 Q 285 435, 312 435 Q 330 435, 322 418 L 315 365" fill="url(#pigBodyGrad)" stroke="#8a5046" stroke-width="5.5" stroke-linejoin="round"/>
+            <path d="M 245 165 C 265 85, 312 95, 295 175 Z" fill="url(#pigEarGrad)" stroke="#8a5046" stroke-width="5.5" stroke-linejoin="round"/>
+            <path d="M 260 152 C 272 108, 298 118, 288 162" fill="none" stroke="#d58074" stroke-width="4" stroke-linecap="round"/>
+            <path d="M 125 285 C 110 215, 185 145, 275 145 C 375 145, 415 210, 410 290 C 402 365, 315 385, 250 385 C 165 385, 135 340, 125 285 Z" fill="url(#pigBodyGrad)" stroke="#8a5046" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M 68 268 C 68 245, 95 245, 95 268 L 95 308 C 95 325, 68 325, 68 308 Z" fill="url(#pigEarGrad)" stroke="#8a5046" stroke-width="5.5" stroke-linejoin="round"/>
+            <ellipse cx="77" cy="283" rx="4" ry="7" fill="#8a5046"/><ellipse cx="86" cy="286" rx="4" ry="7" fill="#8a5046"/>
+            <path d="M 138 232 Q 150 220, 162 230" fill="none" stroke="#523935" stroke-width="5.5" stroke-linecap="round" />
+            <ellipse cx="132" cy="265" rx="18" ry="10" fill="#f98d7f" opacity="0.4" />
+            <rect x="200" y="132" width="85" height="14" rx="7" fill="#523935" />
+            <circle cx="260" cy="285" r="110" fill="url(#glassCabinGrad)" stroke="#e49d93" stroke-width="3" />
+        </svg>
+        <canvas id="piggyCanvas"></canvas>
+        
+        <!-- 🌟 手動重新整理按鈕（已加入 20 秒防連擊冷卻） -->
+        <button class="sync-trigger-btn" id="syncBtn" onclick="handleSyncClick()"><i class="fa-solid fa-rotate"></i> <span>更新情緒撲滿</span></button>
+    </div>
+
+    <div class="control-panel" id="user-panel">
+        <div class="panel-title"><i class="fa-solid fa-seedling"></i> 存入今日情緒與想法</div>
+        <div class="input-group">
+            <input type="text" id="teacher-name" placeholder="輸入您的匿名（例：小魚老師）" maxlength="10">
+            <select id="emotion-type">
+                <option value="anxious">焦慮</option><option value="calm" selected>平靜</option><option value="inspired">啟發</option><option value="excited">興奮</option><option value="heartwarming">窩心</option><option value="tired">疲憊</option>
+            </select>
+        </div>
+        <textarea id="teaching-hurdle" placeholder="寫下您目前的教學困境、看法或今天的期待..." maxlength="120"></textarea>
+        <button class="submit-btn" onclick="createNewBubble()"><i class="fa-solid fa-piggy-bank"></i> <span>把情緒存入撲滿</span></button>
+    </div>
+
+    <div class="modal-overlay" id="detailModal">
+        <div class="modal-card" id="m-card">
+            <div class="modal-header">
+                <div class="modal-title" id="m-title">加載中...</div>
+                <div class="close-btn" onclick="closeModal()">&times;</div>
+            </div>
+            <div style="font-size: 0.85rem; color:#8c7673; margin-bottom:5px; font-weight:bold;">教學困境與看法：</div>
+            <div class="condition-box" id="m-hurdle">載入中...</div>
+            <div class="comment-section-title"><i class="fa-solid fa-heart"></i> 其他老師的暖心應援：</div>
+            <div class="comment-section" id="m-comments"></div>
+            <div class="comment-input-group">
+                <input type="text" id="new-comment" placeholder="寫下一句加油應援吧！" maxlength="50">
+                <button class="comment-btn" onclick="submitComment()"><i class="fa-regular fa-paper-plane"></i></button>
+            </div>
+            <div id="edit-hint">✦ 這是您的專屬泡泡，點擊下方按鈕更新內容</div>
+        </div>
+    </div>
+
+    <script>
+        // 🌟 已填入您的 GAS Web App 連結
+        const GAS_API_URL = "https://script.google.com/macros/s/AKfycbwSXVl6cCHOvmn5VKQbNhkVB76_TCs3Yibyd7yKI3km2c1RgYhleEf-eLOq85-XZItc/exec"; 
+
+        const canvas = document.getElementById('piggyCanvas');
+        const ctx = canvas.getContext('2d');
+        let bubbles = [];
+        let myBubbleId = localStorage.getItem('myPiggyBubbleId') || null;
+        let selectedBubble = null;
+        let isDragging = false;
+        let dragTarget = null;
+        let offsetX, offsetY;
+        let pigBoundary = { cx: 411, cy: 375, rx: 265, ry: 210 };
+        
+        // 🌟 處理連擊冷卻的狀態變數
+        let isCooldown = false;
+        let cooldownTimer = null;
+
+        const emotionColors = {
+            anxious: { bg: 'rgba(230, 196, 233, 0.12)', stroke: 'rgba(178, 110, 185, 0.7)', innerLight: 'rgba(255, 255, 255, 0.9)', innerBase: 'rgba(230, 196, 233, 0.35)', innerShadow: 'rgba(180, 130, 185, 0.35)', emoji: '😰', icon: '💜' },
+            calm: { bg: 'rgba(179, 235, 184, 0.12)', stroke: 'rgba(91, 191, 98, 0.7)', innerLight: 'rgba(255, 255, 255, 0.9)', innerBase: 'rgba(179, 235, 184, 0.35)', innerShadow: 'rgba(105, 195, 115, 0.35)', emoji: '😌', icon: '💚' },
+            inspired: { bg: 'rgba(255, 226, 158, 0.12)', stroke: 'rgba(235, 172, 54, 0.7)', innerLight: 'rgba(255, 255, 255, 0.9)', innerBase: 'rgba(255, 226, 158, 0.35)', innerShadow: 'rgba(235, 180, 85, 0.35)', emoji: '💡', icon: '💛' },
+            excited: { bg: 'rgba(255, 218, 140, 0.12)', stroke: 'rgba(249, 142, 43, 0.7)', innerLight: 'rgba(255, 255, 255, 0.9)', innerBase: 'rgba(255, 218, 140, 0.35)', innerShadow: 'rgba(249, 142, 43, 0.35)', emoji: '🤩', icon: '🧡' },
+            heartwarming: { bg: 'rgba(253, 200, 210, 0.12)', stroke: 'rgba(252, 161, 193, 0.7)', innerLight: 'rgba(255, 255, 255, 0.9)', innerBase: 'rgba(253, 200, 210, 0.35)', innerShadow: 'rgba(252, 161, 193, 0.35)', emoji: '🥰', icon: '🩷' },
+            tired: { bg: 'rgba(168, 218, 247, 0.12)', stroke: 'rgba(86, 172, 236, 0.7)', innerLight: 'rgba(255, 255, 255, 0.9)', innerBase: 'rgba(168, 218, 247, 0.35)', innerShadow: 'rgba(90, 160, 215, 0.35)', emoji: '🥱', icon: '💙' }
+        };
+
+        function alignCanvasResolution() { canvas.width = 750; canvas.height = 750; pigBoundary = { cx: 411, cy: 375, rx: 265, ry: 210 }; }
+        function useSvgFallback() { document.getElementById('piggyPng').style.display = 'none'; document.getElementById('piggySvg').style.display = 'block'; canvas.width = 500; canvas.height = 500; pigBoundary = { cx: 285, cy: 285, rx: 175, ry: 135 }; }
+        
+        window.onload = function() {
+            alignCanvasResolution();
+            bubbles = [];
+            if(myBubbleId) { const btn = document.getElementById('user-panel').querySelector('.submit-btn'); btn.innerHTML = `<i class="fa-solid fa-pen-to-square"></i> <span>更新我的情緒泡泡</span>`; }
+            setInterval(updatePhysics, 16);
+            initInteractions();
+            
+            // 🚀 網頁初始化載入（此靜態自動加載不計入老師的 20 秒冷卻）
+            silentFetchCloudData();
+        };
+
+        // 🌟 按鈕點擊事件入口（含冷卻阻擋邏輯）
+        function handleSyncClick() {
+            if (isCooldown) return;
+            
+            fetchCloudData(); // 執行同步
+            startCooldown(20); // 鎖定按鈕 20 秒
+        }
+
+        // 🌟 控制按鈕倒數計時與外觀的冷卻控制函數
+        function startCooldown(seconds) {
+            isCooldown = true;
+            const btn = document.getElementById('syncBtn');
+            let timeLeft = seconds;
+
+            // 切換按鈕樣式為灰色停用外觀
+            btn.style.background = "linear-gradient(135deg, #d2dfeb, #b5c7d5)";
+            btn.style.color = "#6b7c8a";
+            btn.style.boxShadow = "none";
+            btn.style.cursor = "not-allowed";
+            btn.disabled = true;
+            btn.querySelector('span').innerText = `更新情緒撲滿 (${timeLeft}s)`;
+
+            cooldownTimer = setInterval(() => {
+                timeLeft--;
+                if (timeLeft <= 0) {
+                    clearInterval(cooldownTimer);
+                    isCooldown = false;
+                    
+                    // 恢復按鈕原本的亮藍色外觀
+                    btn.style.background = "linear-gradient(135deg, #a8daf7, #7dc3ee)";
+                    btn.style.color = "#295b82";
+                    btn.style.boxShadow = "0 6px 16px rgba(125,195,238,0.4)";
+                    btn.style.cursor = "pointer";
+                    btn.disabled = false;
+                    btn.querySelector('span').innerText = "更新情緒撲滿";
+                } else {
+                    btn.querySelector('span').innerText = `更新情緒撲滿 (${timeLeft}s)`;
+                }
+            }, 1000);
+        }
+
+        // 🌟 核心雲端資料抓取（按鈕主動觸發）
+        function fetchCloudData() {
+            if (!GAS_API_URL || GAS_API_URL.includes("xxxx")) return;
+            const btn = document.getElementById('syncBtn');
+            btn.classList.add('loading');
+
+            fetch(GAS_API_URL).then(res => res.json()).then(cloudBubbles => {
+                btn.classList.remove('loading');
+                showToast("✨ 已成功載入全場最新情緒資料！");
+                processCloudBubbles(cloudBubbles);
+            }).catch(err => {
+                btn.classList.remove('loading');
+                showToast("❌ 同步失敗，請確認網路連線。");
+            });
+        }
+
+        // 🌟 網頁初次打開時的靜默自動抓取（不干擾或觸發冷卻）
+        function silentFetchCloudData() {
+            if (!GAS_API_URL || GAS_API_URL.includes("xxxx")) return;
+            fetch(GAS_API_URL).then(res => res.json()).then(cloudBubbles => {
+                processCloudBubbles(cloudBubbles);
+            }).catch(err => console.log("靜默同步出錯：", err));
+        }
+
+        // 🌟 將雲端泡泡資料映射、更新到本地畫布的共用邏輯
+        function processCloudBubbles(cloudBubbles) {
+            cloudBubbles.forEach(cb => {
+                let localB = bubbles.find(b => b.id === cb.id);
+                if (localB) {
+                    localB.name = cb.name; localB.type = cb.type; localB.hurdle = cb.hurdle; localB.comments = cb.comments;
+                } else {
+                    bubbles.push({ ...cb, x: pigBoundary.cx + (Math.random()-0.5)*30, y: pigBoundary.cy - 140, r: 18, vx: (Math.random()-0.5)*2, vy: 2.5 });
+                }
+            });
+            bubbles = bubbles.filter(b => cloudBubbles.some(cb => cb.id === b.id));
+        }
+
+        function drawScene() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            bubbles.forEach(b => {
+                const col = emotionColors[b.type];
+                ctx.save(); ctx.shadowColor = 'rgba(101, 76, 72, 0.12)'; ctx.shadowBlur = 5; ctx.shadowOffsetY = 2;
+                let sphereGrad = ctx.createRadialGradient(b.x - b.r * 0.22, b.y - b.r * 0.22, b.r * 0.05, b.x, b.y, b.r);
+                sphereGrad.addColorStop(0, col.innerLight); sphereGrad.addColorStop(0.4, col.innerBase); sphereGrad.addColorStop(0.85, col.innerShadow); sphereGrad.addColorStop(1, col.stroke);
+                ctx.fillStyle = sphereGrad; ctx.strokeStyle = (b.id === myBubbleId) ? 'rgba(233, 109, 94, 0.9)' : col.stroke; ctx.lineWidth = (b.id === myBubbleId) ? 3.5 : 1.2;
+                ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.shadowColor = 'transparent';
+                ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = `${b.r * 1.05}px Arial, sans-serif`; ctx.fillText(col.emoji, b.x, b.y - b.r * 0.14);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.65)'; ctx.beginPath(); ctx.ellipse(b.x - b.r * 0.38, b.y - b.r * 0.38, b.r * 0.25, b.r * 0.12, Math.PI / 4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.2)'; ctx.beginPath(); ctx.ellipse(b.x + b.r * 0.42, b.y + b.r * 0.42, b.r * 0.22, b.r * 0.09, Math.PI / 4, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#4c3532'; ctx.font = "bold 7px 'Noto Sans TC', sans-serif";
+                let dispName = b.name; if(dispName.length > 4) dispName = dispName.substring(0,3) + ".."; ctx.fillText(dispName, b.x, b.y + b.r * 0.52);
+                if (b.comments && b.comments.length > 0) { ctx.fillStyle = '#ff8b94'; ctx.beginPath(); ctx.arc(b.x + b.r * 0.7, b.y - b.r * 0.7, 6.5, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = "bold 7px Arial"; ctx.fillText(b.comments.length, b.x + b.r * 0.7, b.y - b.r * 0.7); } ctx.restore();
+            });
+        }
+
+        function updatePhysics() {
+            const relaxation = 0.82;
+            bubbles.forEach((b, i) => {
+                if (b !== dragTarget) {
+                    b.x += b.vx * 0.15; b.y += b.vy * 0.15;
+                    for (let j = i + 1; j < bubbles.length; j++) {
+                        let other = bubbles[j]; let dx = other.x - b.x; let dy = other.y - b.y; let dist = Math.hypot(dx, dy); let minDist = b.r + other.r - 1.5;
+                        if (dist < minDist) { let overlap = minDist - dist; let nx = dx / (dist || 1); let ny = dy / (dist || 1); let correctionX = nx * overlap * 0.5 * relaxation; let correctionY = ny * overlap * 0.5 * relaxation; if (other !== dragTarget) { other.x += correctionX; other.y += correctionY; } b.x -= correctionX; b.y -= correctionY; }
+                    }
+                }
+                let dx = b.x - pigBoundary.cx; let dy = b.y - pigBoundary.cy; let angle = Math.atan2(dy, dx); let denom = Math.sqrt(Math.pow(pigBoundary.ry * Math.cos(angle), 2) + Math.pow(pigBoundary.rx * Math.sin(angle), 2)); let rEllipse = (pigBoundary.rx * pigBoundary.ry) / (denom || 1); let maxDist = rEllipse - b.r - 2; let currentDist = Math.hypot(dx, dy);
+                if (currentDist > maxDist) { b.x = pigBoundary.cx + Math.cos(angle) * maxDist; b.y = pigBoundary.cy + Math.sin(angle) * maxDist; let normalX = dx / (pigBoundary.rx * pigBoundary.rx); let normalY = dy / (pigBoundary.ry * pigBoundary.ry); let normalLength = Math.hypot(normalX, normalY); normalX /= (normalLength || 1); normalY /= (normalLength || 1); let dot = b.vx * normalX + b.vy * normalY; if (dot > 0) { b.vx -= 2 * dot * normalX; b.vy -= 2 * dot * normalY; } b.vx *= 0.15; b.vy *= 0.15; }
+            }); drawScene();
+        }
+
+        function initInteractions() {
+            function getCanvasPos(e) { const rect = canvas.getBoundingClientRect(); const clientX = e.touches ? e.touches[0].clientX : e.clientX; const clientY = e.touches ? e.touches[0].clientY : e.clientY; return { x: (clientX - rect.left) * (canvas.width / rect.width), y: (clientY - rect.top) * (canvas.height / rect.height) }; }
+            function startInteraction(e) {
+                const pos = getCanvasPos(e);
+                for (let i = bubbles.length - 1; i >= 0; i--) {
+                    let b = bubbles[i];
+                    if (Math.hypot(b.x - pos.x, b.y - pos.y) < b.r) { if (myBubbleId !== null && b.id === myBubbleId) { isDragging = true; dragTarget = b; offsetX = pos.x - b.x; offsetY = pos.y - b.y; bubbles.splice(i, 1); bubbles.push(b); } else { openModal(b); } break; }
+                }
+            }
+            function moveInteraction(e) { if (!isDragging || !dragTarget) return; const pos = getCanvasPos(e); dragTarget.x = pos.x - offsetX; dragTarget.y = pos.y - offsetY; }
+            canvas.addEventListener('mousedown', startInteraction); canvas.addEventListener('mousemove', moveInteraction); window.addEventListener('mouseup', () => { isDragging = false; dragTarget = null; });
+            canvas.addEventListener('touchstart', startInteraction, { passive: true }); canvas.addEventListener('touchmove', moveInteraction, { passive: true }); canvas.addEventListener('touchend', () => { isDragging = false; dragTarget = null; });
+        }
+
+        function createNewBubble() {
+            const name = document.getElementById('teacher-name').value.trim(); const type = document.getElementById('emotion-type').value; const hurdle = document.getElementById('teaching-hurdle').value.trim();
+            if(!name) { showToast("請輸入一個可愛的匿名唷！"); return; } if(!hurdle) { showToast("請與大家聊聊您今天的內心心聲！"); return; }
+            if (myBubbleId === null) { myBubbleId = "B_" + Date.now() + "_" + Math.floor(Math.random()*1000); localStorage.setItem('myPiggyBubbleId', myBubbleId); }
+            const payload = { action: "createOrUpdate", id: myBubbleId, name: name, type: type, hurdle: hurdle };
+            
+            let existingB = bubbles.find(b => b.id === myBubbleId);
+            if(existingB) { existingB.name = name; existingB.type = type; existingB.hurdle = hurdle;
+            } else { bubbles.push({ id: myBubbleId, name: name, type: type, hurdle: hurdle, comments: [], x: pigBoundary.cx, y: pigBoundary.cy - 120, r: 18, vx: (Math.random()-0.5)*2, vy: 2.5 }); }
+            
+            fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) }).then(() => { 
+                silentFetchCloudData(); // 本人送出資料後自動靜默更新，確保本人體驗流暢
+                showToast("🔮 存入成功！"); 
+            });
+            document.getElementById('user-panel').querySelector('.submit-btn').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> <span>更新我的情緒泡泡</span>`;
+        }
+
+        function openModal(bubble) {
+            selectedBubble = bubble; const col = emotionColors[bubble.type]; document.getElementById('m-title').innerHTML = `${col.icon} ${bubble.name} 的真心話`; document.getElementById('m-hurdle').innerText = bubble.hurdle; document.getElementById('m-card').style.borderColor = col.stroke; document.getElementById('edit-hint').style.display = (bubble.id === myBubbleId) ? 'block' : 'none';
+            renderComments(); document.getElementById('detailModal').classList.add('active');
+        }
+        function closeModal() { document.getElementById('detailModal').classList.remove('active'); selectedBubble = null; }
+        function renderComments() { const container = document.getElementById('m-comments'); container.innerHTML = ''; if (!selectedBubble.comments || selectedBubble.comments.length === 0) { container.innerHTML = `<div style="text-align:center; padding:15px; color:#aaa; font-size:0.85rem;">目前還沒有人留言，快來寫下第一句應援！</div>`; return; } selectedBubble.comments.forEach(c => { const item = document.createElement('div'); item.className = 'comment-item'; item.innerText = c; container.appendChild(item); }); container.scrollTop = container.scrollHeight; }
+        
+        function submitComment() {
+            const inp = document.getElementById('new-comment'); const txt = inp.value.trim(); if(!txt) return;
+            if(!selectedBubble.comments) selectedBubble.comments = []; selectedBubble.comments.push(txt); renderComments(); triggerHeartExplosion();
+            
+            const payload = { action: "addComment", id: selectedBubble.id, comment: txt };
+            fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload) });
+            inp.value = '';
+        }
+
+        function triggerHeartExplosion() { const card = document.getElementById('m-card'); const cardRect = card.getBoundingClientRect(); for(let i=0; i<3; i++) { const heart = document.createElement('div'); heart.className = 'heart-float'; heart.innerHTML = '<i class="fa-solid fa-heart"></i>'; heart.style.left = (cardRect.left + cardRect.width/2 + (Math.random() - 0.5) * 80) + 'px'; heart.style.top = (cardRect.top + 40) + 'px'; heart.style.animationDelay = (i * 0.15) + 's'; document.body.appendChild(heart); setTimeout(() => heart.remove(), 1000); } }
+        function showToast(msg) { const t = document.getElementById('toast'); t.querySelector('span').innerText = msg; t.style.opacity = 1; setTimeout(() => { t.style.opacity = 0; }, 4000); }
+    </script>
+</body>
+</html>
